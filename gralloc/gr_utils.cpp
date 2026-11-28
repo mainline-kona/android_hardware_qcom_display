@@ -934,6 +934,32 @@ bool IsUBwcEnabled(int format, uint64_t usage) {
     return true;
   }
 
+  // Mesa Turnip does not pass GRALLOC_USAGE_PRIVATE_ALLOC_UBWC when allocating
+  // swapchain/UI buffers. Auto-enable UBWC for pure GPU/display 32-bit RGB
+  // surfaces (matching minigbm/msm.c) when no CPU/video/camera/front-buffer
+  // usage flags are present and GPU UBWC is not disabled.
+  static constexpr uint64_t kUbwcDisallowMask =
+      static_cast<uint64_t>(BufferUsage::CPU_READ_MASK) |
+      static_cast<uint64_t>(BufferUsage::CPU_WRITE_MASK) |
+      static_cast<uint64_t>(BufferUsage::RENDERSCRIPT) |
+      static_cast<uint64_t>(BufferUsage::COMPOSER_CURSOR) |
+      static_cast<uint64_t>(BufferUsage::CAMERA_OUTPUT) |
+      static_cast<uint64_t>(BufferUsage::CAMERA_INPUT) |
+      static_cast<uint64_t>(BufferUsage::VIDEO_ENCODER) |
+      static_cast<uint64_t>(BufferUsage::VIDEO_DECODER) |
+      static_cast<uint64_t>(BufferUsage::PROTECTED) |
+      (1ULL << 32);  // BufferUsage::FRONT_BUFFER
+  if ((format == static_cast<int>(PixelFormat::RGBA_8888) ||
+       format == static_cast<int>(PixelFormat::RGBX_8888)) &&
+      (usage & (BufferUsage::GPU_TEXTURE | BufferUsage::GPU_RENDER_TARGET |
+                BufferUsage::COMPOSER_CLIENT_TARGET)) &&
+      !(usage & kUbwcDisallowMask)) {
+    if (AdrenoMemInfo::GetInstance() &&
+        AdrenoMemInfo::GetInstance()->IsUBWCSupportedByGPU(format)) {
+      return true;
+    }
+  }
+
   // Allow UBWC, if an OpenGL client sets UBWC usage flag and GPU plus MDP
   // support the format. OR if a non-OpenGL client like Rotator, sets UBWC
   // usage flag and MDP supports the format. UBWC usage flag is not set by
@@ -1554,6 +1580,12 @@ bool UseUncached(int format, uint64_t usage) {
     return true;
   }
 
+  // Pure hardware (GPU/display/video/camera) buffers with no CPU access: use uncached WC heap
+  if (((usage & BufferUsage::CPU_READ_MASK) == 0) &&
+      ((usage & BufferUsage::CPU_WRITE_MASK) == 0)) {
+    return true;
+  }
+
   if (format && IsUBwcEnabled(format, usage)) {
     return true;
   }
@@ -2137,6 +2169,8 @@ void GetDRMFormat(uint32_t format, uint32_t flags, uint32_t *drm_format,
   switch (format) {
     case static_cast<uint32_t>(PixelFormat::RGBA_8888):
       *drm_format = DRM_FORMAT_ABGR8888;
+      if (compressed)
+        *drm_format_modifier = DRM_FORMAT_MOD_QCOM_COMPRESSED;
       break;
     case HAL_PIXEL_FORMAT_RGBA_5551:
       *drm_format = DRM_FORMAT_ABGR1555;
@@ -2997,7 +3031,15 @@ Error GetPlaneLayout(private_handle_t *handle,
                                               handle->format);
     plane_info[i].horizontalSubsampling = (1ull << plane_layout[i].h_subsampling);
     plane_info[i].verticalSubsampling = (1ull << plane_layout[i].v_subsampling);
-    plane_info[i].offsetInBytes = static_cast<int64_t>(plane_layout[i].offset);
+    // For DRM_FORMAT_MOD_QCOM_COMPRESSED RGB surfaces, both Mesa Turnip (fdl6_layout_image)
+    // and mainline MSM DPU (_dpu_format_populate_addrs_ubwc) expect offset 0 to point to the
+    // start of the UBWC metadata header and add the UBWC meta size internally.
+    if (gralloc::IsUncompressedRGBFormat(handle->format) &&
+        (handle->flags & qtigralloc::PRIV_FLAGS_UBWC_ALIGNED)) {
+      plane_info[i].offsetInBytes = 0;
+    } else {
+      plane_info[i].offsetInBytes = static_cast<int64_t>(plane_layout[i].offset);
+    }
     plane_info[i].sampleIncrementInBits = static_cast<int64_t>(plane_layout[i].step * 8);
     plane_info[i].strideInBytes = static_cast<int64_t>(plane_layout[i].stride_bytes);
     plane_info[i].totalSizeInBytes = static_cast<int64_t>(plane_layout[i].size);
@@ -3238,13 +3280,16 @@ Error GetMetaDataInternal(void *buffer, int64_t type, void *in, void **out) {
         *out = &handle->layer_count;
       }
       break;
-    case (int64_t)StandardMetadataType::PIXEL_FORMAT_REQUESTED:
+    case (int64_t)StandardMetadataType::PIXEL_FORMAT_REQUESTED: {
+      int32_t *req_fmt = (data && data->pixelFormatRequested) ? &data->pixelFormatRequested
+                                                              : &handle->format;
       if (copy) {
-        *(reinterpret_cast<PixelFormat *>(in)) = (PixelFormat)handle->format;
+        *(reinterpret_cast<PixelFormat *>(in)) = (PixelFormat)(*req_fmt);
       } else {
-        *out = &handle->format;
+        *out = req_fmt;
       }
       break;
+    }
     case (int64_t)StandardMetadataType::USAGE:
       if (copy) {
         *(reinterpret_cast<uint64_t *>(in)) = (uint64_t)handle->usage;

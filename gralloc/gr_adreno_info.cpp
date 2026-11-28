@@ -107,7 +107,7 @@ void AdrenoMemInfo::AdrenoSetProperties(gralloc::GrallocProperties props) {
 
 void AdrenoMemInfo::AlignUnCompressedRGB(int width, int height, int format, int tile_enabled,
                                          unsigned int *aligned_w, unsigned int *aligned_h) {
-  *aligned_w = (unsigned int)ALIGN(width, 32);
+  *aligned_w = (unsigned int)ALIGN(width, 64);
   *aligned_h = (unsigned int)ALIGN(height, 32);
 
   int bpp = 4;
@@ -149,10 +149,10 @@ void AdrenoMemInfo::AlignUnCompressedRGB(int width, int height, int format, int 
                                                   padding_threshold));
     ALOGW("%s: Warning!! Old GFX API is used to calculate stride", __FUNCTION__);
   } else {
-    ALOGW(
-        "%s: Warning!! Symbols compute_surface_padding and "
+    ALOGV(
+        "%s: Symbols compute_surface_padding and "
         "compute_fmt_aligned_width_and_height and "
-        "compute_aligned_width_and_height not found",
+        "compute_aligned_width_and_height not found; using 64x32 alignment",
         __FUNCTION__);
   }
 }
@@ -190,12 +190,24 @@ void AdrenoMemInfo::AlignGpuDepthStencilFormat(int width, int height, int format
 }
 
 bool AdrenoMemInfo::IsUBWCSupportedByGPU(int format) {
-  if (!gfx_ubwc_disable_ && LINK_adreno_isUBWCSupportedByGpu) {
+  if (gfx_ubwc_disable_) {
+    return false;
+  }
+
+  if (LINK_adreno_isUBWCSupportedByGpu) {
     ADRENOPIXELFORMAT gpu_format = GetGpuPixelFormat(format);
     return LINK_adreno_isUBWCSupportedByGpu(gpu_format);
   }
 
-  return false;
+  // Mainline Mesa Turnip (Adreno 6xx/7xx) has no libadreno_utils.so, but
+  // natively supports DRM_FORMAT_MOD_QCOM_COMPRESSED for 32-bit RGB formats.
+  switch (format) {
+    case static_cast<int>(PixelFormat::RGBA_8888):
+    case static_cast<int>(PixelFormat::RGBX_8888):
+      return true;
+    default:
+      return false;
+  }
 }
 
 uint32_t AdrenoMemInfo::GetGpuPixelAlignment() {

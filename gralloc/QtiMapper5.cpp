@@ -883,8 +883,9 @@ Error QtiMapper5Legacy::DumpBufferMetadata(buffer_handle_t _Nonnull buffer,
               : bufferSize;
       dumpBufferCallback(context, it.metadataType, tempBuffer.data(), bufferSize);
     } else {
-      ALOGW("%s: Failed to retrieve Metadata on 2nd attempt: %" PRIu64 " error: %d Handle:%" PRIu64,
-            __FUNCTION__, type.value, size, (uint64_t)buffer);
+      ALOGD_IF(enable_logs,
+               "%s: Failed to retrieve Metadata on 2nd attempt: %" PRIu64 " error: %d Handle:%" PRIu64,
+               __FUNCTION__, type.value, size, (uint64_t)buffer);
       continue;
     }
   }

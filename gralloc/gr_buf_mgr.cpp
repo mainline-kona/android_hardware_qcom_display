@@ -717,6 +717,7 @@ Error BufferManager::AllocateBuffer(const BufferDescriptor &descriptor, buffer_h
     return Error::BAD_BUFFER;
   }
   auto metadata = reinterpret_cast<MetaData_t *>(hnd->base_metadata);
+  metadata->pixelFormatRequested = descriptor.GetFormat();
   auto nameLength = std::min(descriptor.GetName().size(), size_t(MAX_NAME_LEN - 1));
   nameLength = descriptor.GetName().copy(metadata->name, nameLength);
   metadata->name[nameLength] = '\0';
@@ -999,16 +1000,12 @@ Error BufferManager::GetMetadata(private_handle_t *handle, int64_t metadatatype_
         return Error::BAD_VALUE;
       }
       break;
-    case (int64_t)StandardMetadataType::PIXEL_FORMAT_REQUESTED:
-      // TODO(user): need to return IMPLEMENTATION_DEFINED,
-      // which wouldn't be known from private_handle_t
-      if (metadata_ptr != nullptr) {
-        android::gralloc4::encodePixelFormatRequested(
-            static_cast<PixelFormat>(*reinterpret_cast<int32_t *>(metadata_ptr)), out);
-      } else {
-        return Error::BAD_VALUE;
-      }
+    case (int64_t)StandardMetadataType::PIXEL_FORMAT_REQUESTED: {
+      int32_t req_format =
+          metadata->pixelFormatRequested ? metadata->pixelFormatRequested : handle->format;
+      android::gralloc4::encodePixelFormatRequested(static_cast<PixelFormat>(req_format), out);
       break;
+    }
     case (int64_t)StandardMetadataType::PIXEL_FORMAT_FOURCC: {
       uint32_t drm_format = 0;
       uint64_t drm_format_modifier = 0;

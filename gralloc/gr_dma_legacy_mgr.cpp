@@ -127,7 +127,14 @@ int DmaLegacyManager::AllocBuffer(AllocData *data) {
   }
 
   ATRACE_BEGIN("GrallocAllocation");
-  dma_legacy_dev_fd_ = buffer_allocator_.Alloc(data->heap_name, data->size, flags, data->align);
+  std::string alloc_heap = data->heap_name;
+  if (data->uncached && alloc_heap == "qcom,system") {
+    alloc_heap = "system-uncached";
+  }
+  dma_legacy_dev_fd_ = buffer_allocator_.Alloc(alloc_heap, data->size, flags, data->align);
+  if (dma_legacy_dev_fd_ < 0 && alloc_heap != data->heap_name) {
+    dma_legacy_dev_fd_ = buffer_allocator_.Alloc(data->heap_name, data->size, flags, data->align);
+  }
   ATRACE_END();
   if (dma_legacy_dev_fd_ < 0) {
     ALOGE("libdmalegacy alloc failed ion_fd %d size %d align %d heap_name %s flags %x",
