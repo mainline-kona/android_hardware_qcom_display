@@ -9,6 +9,9 @@ cc_library_shared {
     sanitize: {
         integer_overflow: true,
     },
+    local_include_dirs: [
+        "include",
+    ],
     header_libs: [
         "display_headers",
         "qti_kernel_headers",
@@ -103,6 +106,9 @@ cc_library_shared {
         integer_overflow: true,
     },
     vendor: true,
+    local_include_dirs: [
+        "include",
+    ],
     header_libs: [
         "display_headers",
         "qti_kernel_headers",

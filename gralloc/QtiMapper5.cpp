@@ -243,7 +243,7 @@ int32_t QtiMapper5::getMetadata(buffer_handle_t _Nonnull buffer, AIMapper_Metada
     }
     ALOGD_IF(enable_logs,
              "%s: Buffer: %" PRIu64 " MetadataType(vendor): %" PRId64 " ExpectedSize: %" PRIu64,
-             __FUNCTION__, (uint64_t)buffer, metadataType.value, expected_size);
+             __FUNCTION__, (uint64_t)buffer, metadataType.value, static_cast<uint64_t>(expected_size));
     return (GetMetadataPrivate(buffer, metadataType.value, outData, outDataSize, false));
   }
   return -AIMAPPER_ERROR_UNSUPPORTED;
@@ -252,7 +252,7 @@ int32_t QtiMapper5::getMetadata(buffer_handle_t _Nonnull buffer, AIMapper_Metada
 int32_t QtiMapper5::getStandardMetadata(buffer_handle_t _Nonnull bufferHandle, int64_t standardType,
                                         void *_Nonnull outData, size_t outDataSize) {
   ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(standard): %" PRId64 " ExpectedSize: %" PRIu64,
-           __FUNCTION__, (uint64_t)bufferHandle, standardType, outDataSize);
+           __FUNCTION__, (uint64_t)bufferHandle, standardType, static_cast<uint64_t>(outDataSize));
   // For cases where client sends in nullptr intentionally to know bytestream size, set outData to
   // a valid vector but keep outDataSize to be 0 as a hint to gr_snap_helper so we end up returning
   // the size without copying
@@ -295,7 +295,7 @@ Error QtiMapper5::setMetadata(buffer_handle_t _Nonnull buffer, AIMapper_Metadata
     }
     ALOGD_IF(enable_logs,
              "%s: Buffer: %" PRIu64 " MetadataType(vendor): %" PRId64 " MetadataSize: %" PRIu64,
-             __FUNCTION__, (uint64_t)buffer, metadataType.value, metadataSize);
+             __FUNCTION__, (uint64_t)buffer, metadataType.value, static_cast<uint64_t>(metadataSize));
     return (SetMetadataPrivate(buffer, metadataType.value, metadata, metadataSize, false));
   }
   return AIMAPPER_ERROR_UNSUPPORTED;
@@ -305,7 +305,7 @@ Error QtiMapper5::setStandardMetadata(buffer_handle_t _Nonnull bufferHandle,
                                       int64_t standardTypeRaw, const void *_Nonnull metadata,
                                       size_t metadataSize) {
   ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(standard): %" PRId64 " MetadataSize: %" PRIu64,
-           __FUNCTION__, (uint64_t)bufferHandle, standardTypeRaw, metadataSize);
+           __FUNCTION__, (uint64_t)bufferHandle, standardTypeRaw, static_cast<uint64_t>(metadataSize));
   metadataSize = (metadataSize == 0 && metadata == nullptr) ? 1 : metadataSize;
   return (SetMetadataPrivate(bufferHandle, standardTypeRaw, metadata, metadataSize, true));
 }
@@ -714,7 +714,7 @@ int32_t QtiMapper5Legacy::getMetadata(buffer_handle_t _Nonnull buffer,
             ? type_to_size_.at(metadataType.value)
             : outDataSize;
     ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(vendor): %" PRId64 " ExpectedSize: %" PRIu64,
-             __FUNCTION__, (uint64_t)buffer, metadataType.value, expected_size);
+             __FUNCTION__, (uint64_t)buffer, metadataType.value, static_cast<uint64_t>(expected_size));
     return (GetMetadataPrivate(buffer, metadataType.value, outData, outDataSize, false));
   }
   return -AIMAPPER_ERROR_UNSUPPORTED;
@@ -724,7 +724,7 @@ int32_t QtiMapper5Legacy::getStandardMetadata(buffer_handle_t _Nonnull bufferHan
                                               int64_t standardType, void *_Nonnull outData,
                                               size_t outDataSize) {
   ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(standard): %" PRId64 " ExpectedSize: %" PRIu64,
-           __FUNCTION__, (uint64_t)bufferHandle, standardType, outDataSize);
+           __FUNCTION__, (uint64_t)bufferHandle, standardType, static_cast<uint64_t>(outDataSize));
   return (GetMetadataPrivate(bufferHandle, standardType, outData, outDataSize, true));
 }
 
@@ -746,7 +746,7 @@ Error QtiMapper5Legacy::setMetadata(buffer_handle_t _Nonnull buffer,
     return setStandardMetadata(buffer, metadataType.value, metadata, metadataSize);
   } else if (metadataType.name == qtigralloc::VENDOR_QTI) {
     ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(vendor): %" PRId64 " MetadataSize: %" PRIu64,
-             __FUNCTION__, (uint64_t)buffer, metadataType.value, metadataSize);
+             __FUNCTION__, (uint64_t)buffer, metadataType.value, static_cast<uint64_t>(metadataSize));
     return (SetMetadataPrivate(buffer, metadataType.value, metadata, metadataSize, false));
   }
   return AIMAPPER_ERROR_UNSUPPORTED;
@@ -756,7 +756,7 @@ Error QtiMapper5Legacy::setStandardMetadata(buffer_handle_t _Nonnull bufferHandl
                                             int64_t standardTypeRaw, const void *_Nonnull metadata,
                                             size_t metadataSize) {
   ALOGD_IF(enable_logs, "%s: Buffer: %" PRIu64 " MetadataType(standard): %" PRId64 " MetadataSize: %" PRIu64,
-           __FUNCTION__, (uint64_t)bufferHandle, standardTypeRaw, metadataSize);
+           __FUNCTION__, (uint64_t)bufferHandle, standardTypeRaw, static_cast<uint64_t>(metadataSize));
   return (SetMetadataPrivate(bufferHandle, standardTypeRaw, metadata, metadataSize, true));
 }
 

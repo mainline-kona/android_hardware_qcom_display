@@ -1640,6 +1640,9 @@ int GetImplDefinedFormat(uint64_t usage, int format) {
       } else {
         gr_format = HAL_PIXEL_FORMAT_YCbCr_420_P010;
       }
+    } else if (usage & BufferUsage::VIDEO_DECODER) {
+      // Mainline v4l2_codec2 (qcom-venus) decodes linear NV12 (128x32 alignment).
+      gr_format = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS;
     } else if (usage & BufferUsage::CAMERA_INPUT) {
       if (usage & BufferUsage::CAMERA_OUTPUT) {
         // Assumed ZSL if both producer and consumer camera flags set
