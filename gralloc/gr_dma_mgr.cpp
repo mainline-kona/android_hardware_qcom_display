@@ -210,11 +210,12 @@ int DmaManager::MapBuffer(void **base, unsigned int size, unsigned int offset, i
   void *addr = 0;
 
   addr = mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-  *base = addr;
   if (addr == MAP_FAILED) {
+    *base = nullptr;
     err = -errno;
     ALOGE("dma: Failed to map memory in the client: %s", strerror(errno));
   } else {
+    *base = addr;
     ALOGD_IF(enable_logs_, "ion: Mapped buffer base:%p size:%u offset:%u fd:%d", addr, size, offset,
              fd);
   }

@@ -298,8 +298,10 @@ Error BufferManager::FreeBuffer(std::shared_ptr<Buffer> buf) {
 
   auto meta_size = GetMetaDataSize(hnd->reserved_size, buf->custom_content_md_size);
 
-  if (hnd->ubwcp_format)
+#ifdef GRALLOC_HANDLE_HAS_UBWCP_FORMAT
+  if (hnd->ubwcp_format && hnd->linear_size > 0)
     size = hnd->linear_size;
+#endif
 
   if (allocator_->FreeBuffer(reinterpret_cast<void *>(hnd->base), size, hnd->offset, hnd->fd,
                              buf->ion_handle_main) != 0) {
@@ -382,7 +384,13 @@ Error BufferManager::ImportHandleLocked(private_handle_t *hnd) {
     return Error::BAD_BUFFER;
   }
   // Initialize members that aren't transported
-  hnd->size = static_cast<unsigned int>(lseek(hnd->fd, 0, SEEK_END));
+  off_t fd_size = lseek(hnd->fd, 0, SEEK_END);
+  if (fd_size <= 0) {
+    ALOGE("Failed to get size for buffer: hnd: %p, fd:%d, id:%" PRIu64 " err:%s", hnd, hnd->fd,
+          hnd->id, strerror(errno));
+    return Error::BAD_BUFFER;
+  }
+  hnd->size = static_cast<unsigned int>(fd_size);
   hnd->offset = 0;
   hnd->offset_metadata = 0;
   hnd->base = 0;
@@ -606,6 +614,16 @@ static void InitializePrivateHandle(private_handle_t *hnd, int fd, int meta_fd, 
   hnd->base = 0;
   hnd->base_metadata = 0;
   hnd->gpuaddr = 0;
+#ifdef GRALLOC_HANDLE_HAS_RESERVED_SIZE
+  hnd->reserved_size = 0;
+#endif
+#ifdef GRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE
+  hnd->custom_content_md_reserved_size = 0;
+#endif
+#ifdef GRALLOC_HANDLE_HAS_UBWCP_FORMAT
+  hnd->linear_size = 0;
+  hnd->ubwcp_format = 0;
+#endif
   hnd->version = static_cast<int>(sizeof(native_handle));
   hnd->numInts = private_handle_t::NumInts();
   hnd->numFds = private_handle_t::kNumFds;
@@ -687,7 +705,7 @@ Error BufferManager::AllocateBuffer(const BufferDescriptor &descriptor, buffer_h
   // On the importBuffer path, native_handle_clone() uses malloc
   // To avoid mismatch between malloc/free and new/delete in FreeBuffer(),
   // this was changed to malloc
-  private_handle_t *hnd = static_cast<private_handle_t *>(malloc(sizeof(private_handle_t)));
+  private_handle_t *hnd = static_cast<private_handle_t *>(calloc(1, sizeof(private_handle_t)));
   if (hnd == nullptr) {
     ALOGE("gralloc failed to allocate private_handle_t");
     return Error::NO_RESOURCES;
