@@ -2255,9 +2255,8 @@ void GetDRMFormat(uint32_t format, uint32_t flags, uint32_t *drm_format,
 #endif
       break;
     case static_cast<uint32_t>(PixelFormat::YCRCB_420_SP):
-      *drm_format = DRM_FORMAT_NV21;
-      break;
     case HAL_PIXEL_FORMAT_YCrCb_420_SP_VENUS:
+    case HAL_PIXEL_FORMAT_NV21_ZSL:
       *drm_format = DRM_FORMAT_NV21;
       break;
     case HAL_PIXEL_FORMAT_YCbCr_420_P010:
