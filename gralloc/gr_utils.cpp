@@ -1975,10 +1975,10 @@ int GetYUVPlaneInfo(const BufferInfo &info, int32_t format, int32_t width, int32
       plane_info[0].h_subsampling = 0;
       plane_info[0].v_subsampling = 0;
 
-      plane_info[1].component = (PlaneComponent)PLANE_COMPONENT_Cb;
-      plane_info[1].offset = (uint32_t)cbOffset;
-      plane_info[2].component = (PlaneComponent)PLANE_COMPONENT_Cr;
-      plane_info[2].offset = (uint32_t)crOffset;
+      plane_info[1].component = (PlaneComponent)PLANE_COMPONENT_Cr;
+      plane_info[1].offset = (uint32_t)crOffset;
+      plane_info[2].component = (PlaneComponent)PLANE_COMPONENT_Cb;
+      plane_info[2].offset = (uint32_t)cbOffset;
       for (int i = 1; i < 3; i++) {
         plane_info[i].stride = static_cast<int32_t>(UINT(width));
         plane_info[i].stride_bytes = static_cast<int32_t>(c_stride);
@@ -2044,6 +2044,7 @@ int GetYUVPlaneInfo(const BufferInfo &info, int32_t format, int32_t width, int32
         case HAL_PIXEL_FORMAT_YCrCb_420_SP_ADRENO:
         case HAL_PIXEL_FORMAT_YCrCb_420_SP_VENUS:
         case HAL_PIXEL_FORMAT_NV21_ZSL:
+        case static_cast<int>(PixelFormat::YV12):
           std::swap(ycbcr->cb, ycbcr->cr);
       }
     }
