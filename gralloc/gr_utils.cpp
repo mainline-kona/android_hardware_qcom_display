@@ -2262,10 +2262,8 @@ void GetDRMFormat(uint32_t format, uint32_t flags, uint32_t *drm_format,
       break;
     case HAL_PIXEL_FORMAT_YCbCr_420_P010:
     case HAL_PIXEL_FORMAT_YCbCr_420_P010_VENUS:
-      *drm_format = DRM_FORMAT_NV12;
-#ifndef QMAA
-      *drm_format_modifier = DRM_FORMAT_MOD_QCOM_DX;
-#endif
+      *drm_format = DRM_FORMAT_P010;
+      *drm_format_modifier = DRM_FORMAT_MOD_LINEAR;
       break;
     case HAL_PIXEL_FORMAT_YCbCr_420_P010_UBWC:
       *drm_format = DRM_FORMAT_NV12;
