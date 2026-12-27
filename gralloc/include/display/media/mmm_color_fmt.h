@@ -64,6 +64,9 @@ static inline unsigned int MMM_COLOR_FMT_Y_STRIDE(int color_fmt, int width)
 		stride = MMM_COLOR_FMT_ALIGN((stride * 4) / 3, 256);
 		break;
 	case MMM_COLOR_FMT_P010:
+		/* Match mainline qcom-venus linear P010 stride (ALIGN(width * 2, 128)). */
+		stride = MMM_COLOR_FMT_ALIGN(width * 2, 128);
+		break;
 	case MMM_COLOR_FMT_P010_UBWC:
 	case MMM_COLOR_FMT_P210:
 	case MMM_COLOR_FMT_P210_UBWC:
