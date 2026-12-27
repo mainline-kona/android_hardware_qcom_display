@@ -215,7 +215,9 @@ uint32_t AdrenoMemInfo::GetGpuPixelAlignment() {
     return LINK_adreno_get_gpu_pixel_alignment();
   }
 
-  return 1;
+  // Adreno 6xx/7xx linear texture pitch/offset alignment is 64 bytes
+  // (matches AlignUnCompressedRGB and Mesa Turnip fdl6/tu_image_init).
+  return 64;
 }
 
 ADRENOPIXELFORMAT AdrenoMemInfo::GetGpuPixelFormat(int hal_format) {

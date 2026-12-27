@@ -1432,13 +1432,19 @@ int GetAlignedWidthAndHeight(const BufferInfo &info, unsigned int *alignedw,
       aligned_w = ALIGN(width, 128);
       break;
     case static_cast<int>(PixelFormat::YV12):
-      if (AdrenoAlignmentRequired(usage)) {
+      if (AdrenoAlignmentRequired(usage) ||
+          (usage & (BufferUsage::GPU_TEXTURE | BufferUsage::GPU_RENDER_TARGET |
+                    BufferUsage::COMPOSER_OVERLAY))) {
         if (AdrenoMemInfo::GetInstance() == nullptr) {
           ALOGE("Unable to get adreno instance");
           return -1;
         }
         alignment = AdrenoMemInfo::GetInstance()->GetGpuPixelAlignment();
-        aligned_w = ALIGN(width, alignment);
+        // Align Y stride to 2 * alignment (128 bytes on Adreno) so Y stride,
+        // chroma stride (y_stride / 2), and plane offsets are all 64-byte
+        // aligned for Mesa Turnip while keeping Android YV12's
+        // c_stride == ALIGN(y_stride / 2, 16) layout.
+        aligned_w = ALIGN(width, alignment * 2);
       } else {
         aligned_w = ALIGN(width, 16);
       }
