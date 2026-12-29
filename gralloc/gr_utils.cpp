@@ -1096,6 +1096,26 @@ unsigned int GetUBwcSize(int width, int height, int format, unsigned int aligned
     case HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS_UBWC:
 #ifndef QMAA
       size = MMM_COLOR_FMT_BUFFER_SIZE(MMM_COLOR_FMT_NV12_UBWC, width, height);
+      if (format == HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS_UBWC) {
+        // Upstream qcom-venus get_framesize_raw_nv12_ubwc() aligns UV scanlines
+        // to 32 (vs 16 in mmm_color_fmt.h) and appends max(16 KiB, y_stride * 48)
+        // trailing extradata. Pad the total BO size to at least venus_size so
+        // vb2_dc_attach_dmabuf() succeeds while preserving all UBWC plane offsets.
+        unsigned int y_meta_stride = ALIGN(((width + 31u) / 32u), 64u);
+        unsigned int y_meta_plane =
+            ALIGN(y_meta_stride * ALIGN(((height + 7u) / 8u), 16u), SIZE_4K);
+        unsigned int y_stride = ALIGN(static_cast<unsigned int>(width), 128u);
+        unsigned int y_plane = ALIGN(y_stride * ALIGN(static_cast<unsigned int>(height), 32u), SIZE_4K);
+        unsigned int uv_meta_stride = ALIGN((((width / 2u) + 15u) / 16u), 64u);
+        unsigned int uv_meta_plane =
+            ALIGN(uv_meta_stride * ALIGN((((height / 2u) + 7u) / 8u), 16u), SIZE_4K);
+        unsigned int uv_plane =
+            ALIGN(y_stride * ALIGN(static_cast<unsigned int>(height) / 2u, 32u), SIZE_4K);
+        unsigned int extradata = std::max<unsigned int>(16384u, y_stride * 48u);
+        unsigned int venus_size =
+            ALIGN(y_meta_plane + y_plane + uv_meta_plane + uv_plane + extradata, SIZE_4K);
+        size = std::max(size, venus_size);
+      }
 #endif
       break;
     case HAL_PIXEL_FORMAT_YCbCr_420_SP_4R_UBWC:
@@ -3028,25 +3048,38 @@ Error GetPlaneLayout(private_handle_t *handle,
   } else {
     return Error::BAD_BUFFER;
   }
-  plane_info.resize(plane_count);
-  for (int i = 0; i < plane_count; i++) {
+  bool is_nv12_ubwc =
+      (handle->format == HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS_UBWC) &&
+      (handle->flags & qtigralloc::PRIV_FLAGS_UBWC_ALIGNED) &&
+      (plane_count == 4);
+  int out_planes = is_nv12_ubwc ? 2 : plane_count;
+  plane_info.resize(out_planes);
+  for (int i = 0; i < out_planes; i++) {
     std::vector<PlaneLayoutComponent> components;
     grallocToStandardPlaneLayoutComponentType(plane_layout[i].component, &plane_info[i].components,
                                               handle->format);
     plane_info[i].horizontalSubsampling = (1ull << plane_layout[i].h_subsampling);
     plane_info[i].verticalSubsampling = (1ull << plane_layout[i].v_subsampling);
-    // For DRM_FORMAT_MOD_QCOM_COMPRESSED RGB surfaces, both Mesa Turnip (fdl6_layout_image)
-    // and mainline MSM DPU (_dpu_format_populate_addrs_ubwc) expect offset 0 to point to the
-    // start of the UBWC metadata header and add the UBWC meta size internally.
-    if (gralloc::IsUncompressedRGBFormat(handle->format) &&
-        (handle->flags & qtigralloc::PRIV_FLAGS_UBWC_ALIGNED)) {
+    // For DRM_FORMAT_MOD_QCOM_COMPRESSED surfaces, both Mesa Turnip (fdl6_layout_image)
+    // and mainline MSM DPU (_dpu_format_populate_addrs_ubwc) expect each plane's offset
+    // to point to the start of its UBWC metadata header and add the meta size internally.
+    // For YCbCr_420_SP_VENUS_UBWC, GetYUVPlaneInfo returns 4 planes:
+    //   [0]=Y data, [1]=UV data, [2]=Y meta (offset 0), [3]=UV meta (offset y_meta + y_size).
+    // Collapse them into the 2 standard DRM/Vulkan NV12 planes.
+    if (is_nv12_ubwc) {
+      plane_info[i].offsetInBytes = static_cast<int64_t>(plane_layout[i + 2].offset);
+      plane_info[i].totalSizeInBytes =
+          static_cast<int64_t>(plane_layout[i + 2].size + plane_layout[i].size);
+    } else if (gralloc::IsUncompressedRGBFormat(handle->format) &&
+               (handle->flags & qtigralloc::PRIV_FLAGS_UBWC_ALIGNED)) {
       plane_info[i].offsetInBytes = 0;
+      plane_info[i].totalSizeInBytes = static_cast<int64_t>(plane_layout[i].size);
     } else {
       plane_info[i].offsetInBytes = static_cast<int64_t>(plane_layout[i].offset);
+      plane_info[i].totalSizeInBytes = static_cast<int64_t>(plane_layout[i].size);
     }
     plane_info[i].sampleIncrementInBits = static_cast<int64_t>(plane_layout[i].step * 8);
     plane_info[i].strideInBytes = static_cast<int64_t>(plane_layout[i].stride_bytes);
-    plane_info[i].totalSizeInBytes = static_cast<int64_t>(plane_layout[i].size);
     plane_info[i].widthInSamples = handle->unaligned_width >> plane_layout[i].h_subsampling;
     plane_info[i].heightInSamples = handle->unaligned_height >> plane_layout[i].v_subsampling;
   }

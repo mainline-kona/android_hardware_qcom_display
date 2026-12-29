@@ -200,10 +200,11 @@ bool AdrenoMemInfo::IsUBWCSupportedByGPU(int format) {
   }
 
   // Mainline Mesa Turnip (Adreno 6xx/7xx) has no libadreno_utils.so, but
-  // natively supports DRM_FORMAT_MOD_QCOM_COMPRESSED for 32-bit RGB formats.
+  // natively supports DRM_FORMAT_MOD_QCOM_COMPRESSED for 32-bit RGB and NV12 UBWC.
   switch (format) {
     case static_cast<int>(PixelFormat::RGBA_8888):
     case static_cast<int>(PixelFormat::RGBX_8888):
+    case HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS_UBWC:
       return true;
     default:
       return false;
